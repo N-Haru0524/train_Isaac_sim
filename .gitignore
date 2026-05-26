@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Tailscale persistent state (root-owned, per-group auth state)
+ts-state-*/
+
+# NVIDIA web-viewer-sample のクローン (各グループごとに git clone する)
+web-viewer-*/
+
+# 受講者の作業領域 (コンテナの /workspace マウント先 / 配布物はホスト側で生成)
+workspace-*/
+
+# Isaac Sim 生成物 (保険として残す)
+*.usd
