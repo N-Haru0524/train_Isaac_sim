@@ -1,0 +1,80 @@
+services:
+  tailscale-d:
+    image: tailscale/tailscale:latest
+    container_name: tailscale-d
+    hostname: isaac-group-d
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./ts-state-d:/var/lib/tailscale
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_HOSTNAME=isaac-group-d
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+      - TS_EXTRA_ARGS=--accept-dns=false
+    restart: unless-stopped
+
+  isaac-d:
+    image: isaac-sim-local:5.1.0
+    container_name: isaac-d
+    network_mode: "service:tailscale-d"
+    depends_on:
+      - tailscale-d
+    runtime: nvidia
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      - ACCEPT_EULA=Y
+      - PRIVACY_CONSENT=Y
+      - OMNI_KIT_ALLOW_ROOT=1
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - NVIDIA_VISIBLE_DEVICES=all
+      # 初回起動後に Tailscale IP を確認して書き換える
+      - PUBLIC_IP=${PUBLIC_IP_D:-PLACEHOLDER}
+      - CUDA_MPS_PIPE_DIRECTORY=/tmp/nvidia-mps
+      - CUDA_MPS_LOG_DIRECTORY=/tmp/nvidia-log
+    volumes:
+      - ./workspace-d:/workspace:rw
+      - /tmp/nvidia-mps:/tmp/nvidia-mps
+      - /tmp/nvidia-log:/tmp/nvidia-log
+      - isaac-kit-cache-d:/isaac-sim/kit/cache
+      - isaac-ov-cache-d:/root/.cache/ov
+      - isaac-pip-cache-d:/root/.cache/pip
+      - isaac-gl-cache-d:/root/.cache/nvidia/GLCache
+      - isaac-compute-cache-d:/root/.nv/ComputeCache
+      - isaac-logs-d:/root/.nvidia-omniverse/logs
+      - isaac-data-d:/root/.local/share/ov/data
+    working_dir: /isaac-sim
+    tty: true
+    stdin_open: true
+    entrypoint:
+      - /isaac-sim/isaac-sim.streaming.sh
+      - --/app/livestream/publicEndpointAddress=${PUBLIC_IP_D}
+
+  web-viewer-d:
+    image: node:20
+    container_name: web-viewer-d
+    network_mode: "service:tailscale-d"
+    depends_on:
+      - tailscale-d
+      - isaac-d
+    volumes:
+      - ./web-viewer-d:/app
+    working_dir: /app
+    command: npm run dev -- --host 0.0.0.0
+    restart: unless-stopped
+
+
+volumes:
+  isaac-kit-cache-d:
+  isaac-ov-cache-d:
+  isaac-pip-cache-d:
+  isaac-gl-cache-d:
+  isaac-compute-cache-d:
+  isaac-logs-d:
+  isaac-data-d:
